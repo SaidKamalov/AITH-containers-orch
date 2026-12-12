@@ -1,0 +1,58 @@
+# Какие контейнеры нужны проекту и как они связаны
+services:
+  init:
+    build:
+      context: .
+      dockerfile: Dockerfile.good
+    image: sales-dbt:1.0
+    container_name: sales-init
+    command: ["dbt", "build"]
+    volumes:
+      - sales-data:/data
+    networks:
+      - analytics
+
+  api:
+    build: ./api
+    image: sales-api:1.0
+    container_name: sales-api
+    depends_on: # дождаться успешного завершения init
+      init:
+        condition: service_completed_successfully
+    volumes:
+      - sales-data:/data:ro # подключить базу только для чтения
+    networks:
+      - analytics    # подключиться к общей сети
+    env_file: .env    # получить путь к базе из .env
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3).close()"
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  dashboard:
+    build: ./dashboard
+    image: sales-dashboard:1.0
+    container_name: sales-dashboard
+    depends_on: 
+      api:
+        condition: service_healthy  # дождаться готовности API
+    networks:
+      - analytics    # подключиться к общей сети
+    env_file: .env    # получить адрес API из .env
+    ports:
+      - "8501:8501"       # открыть интерфейс на компьютере
+
+# Какие именованные тома есть в проекте
+volumes:
+  sales-data:
+
+# Какие сети есть в проекте
+networks:
+  analytics:
+    driver: bridge
