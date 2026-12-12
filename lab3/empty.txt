@@ -1,0 +1,12 @@
+NAME                         READY   STATUS    RESTARTS   AGE   IP           NODE   NOMINATED NODE   READINESS GATES
+nextcloud-54f68b5f96-x5wfz   0/1     Running   0          28m   10.244.0.4   lab3   <none>           <none>
+postgres-57c4796476-zvclq    1/1     Running   0          6s    10.244.0.5   lab3   <none>           <none>
+SERVICE            IP             READY
+kubernetes         192.168.49.2   true
+nextcloud          10.244.0.4     false
+postgres-service   10.244.0.5     true
+GET /login via port-forward: HTTP 500
+ public_tables
+---------------
+             0
+(1 row)
