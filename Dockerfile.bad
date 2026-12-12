@@ -1,0 +1,8 @@
+FROM python:3.12-slim-bookworm
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends nano \
+    && rm -rf /var/lib/apt/lists/*
+ENV DBT_PROFILES_DIR=/app DBT_SEND_ANONYMOUS_USAGE_STATS=false
+COPY . .
+RUN pip install --no-cache-dir -r requirements.txt
+CMD ["dbt", "build"]

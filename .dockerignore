@@ -1,0 +1,6 @@
+*
+!requirements.txt
+!dbt_project.yml
+!profiles.yml
+!models/
+!seeds/

@@ -1,0 +1,14 @@
+name: sales
+version: '1.0.0'
+profile: sales
+models:
+  sales:
+    stg_orders:
+      +materialized: view
+    mart_daily_sales:
+      +materialized: table
+seeds:
+  sales:
+    orders:
+      +column_types:
+        amount: decimal(18,2)

@@ -1,0 +1,7 @@
+sales:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: /data/sales.duckdb
+      threads: 2
