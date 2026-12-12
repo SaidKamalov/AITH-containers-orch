@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dashboard
+  labels:
+    app.kubernetes.io/part-of: sales
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dashboard
+  template:
+    metadata:
+      labels:
+        app: dashboard
+        app.kubernetes.io/part-of: sales
+        app.kubernetes.io/component: frontend
+    spec:
+      containers:
+        - name: dashboard
+          image: sales-dashboard:1.0
+          imagePullPolicy: Never
+          env:
+            - name: API_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: sales-config
+                  key: API_URL
+          ports:
+            - name: http
+              containerPort: 8501
+          readinessProbe:
+            httpGet:
+              path: /_stcore/health
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dashboard
+  labels:
+    app.kubernetes.io/part-of: sales
+spec:
+  selector:
+    app: dashboard
+  ports:
+    - port: 8501
+      targetPort: http

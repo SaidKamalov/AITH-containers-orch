@@ -1,10 +1,10 @@
 # ЛР3. Nextcloud и PostgreSQL в Kubernetes
 
-В локальном кластере minikube развернули Nextcloud и PostgreSQL, настроили проверки состояния и проверили, что происходит при удалении Pod базы данных. После восстановления из резервной копии удалось войти прежним паролем и открыть файлы.
+В локальном кластере minikube я развернул Nextcloud и PostgreSQL, настроил проверки состояния и проверил, что происходит при удалении Pod базы данных. После восстановления из резервной копии я вошёл с прежним паролем и открыл файлы.
 
 ## Запуск
 
-Эксперимент провели на macOS с minikube 1.39.0 и Kubernetes 1.37.0. Для запуска нужны Docker, minikube, kubectl и Python 3. Команды выполняются из корня репозитория.
+Эксперимент я провёл на macOS с minikube 1.39.0 и Kubernetes 1.37.0. Для запуска нужны Docker, minikube, kubectl и Python 3. Команды я выполнял из корня репозитория.
 
 **macOS с Colima** — отдельная виртуальная машина для ЛР3.
 
@@ -19,7 +19,7 @@ DOCKER_HOST="unix://$HOME/.colima/lab3/docker.sock" minikube start -p lab3 --dri
 minikube start -p lab3 --driver=docker --cpus=2 --memory=3072mb
 ```
 
-**На обеих ОС** используем профиль `lab3`. Сначала создаём Secret, затем дожидаемся готовности PostgreSQL и запускаем Nextcloud.
+**Для обеих ОС** команды ниже рассчитаны на профиль `lab3`. Сначала я создал Secret, затем дождался готовности PostgreSQL и запустил Nextcloud.
 
 ```bash
 kubectl config use-context lab3
@@ -36,7 +36,7 @@ kubectl port-forward service/nextcloud 18083:80
 
 Пока работает `port-forward`, [страница входа](http://127.0.0.1:18083/login) доступна на порту 18083. Логин — `labadmin`, пароль хранится в ключе `NEXTCLOUD_ADMIN_PASSWORD` объекта `nextcloud-secret`.
 
-Первая загрузка образа Nextcloud заняла около 26 минут. После установки оба Pod перешли в состояние `1/1 Running`. В браузере проверили вход в Nextcloud 35.0.4.
+Первая загрузка образа Nextcloud заняла около 26 минут. После установки оба Pod перешли в состояние `1/1 Running`. В браузере проверил вход в Nextcloud 35.0.4.
 
 | Вход | После авторизации |
 | --- | --- |
@@ -44,10 +44,10 @@ kubectl port-forward service/nextcloud 18083:80
 
 ## Настройки приложений
 
-| Ресурс | Что настроили |
+| Ресурс | Что я настроил |
 | --- | --- |
-| [PostgreSQL 14.25](../lab3/manifests/postgres.yaml) | В ConfigMap оставили `POSTGRES_DB`. База доступна внутри кластера через Service `postgres-service:5432` типа ClusterIP. |
-| [Nextcloud](../lab3/manifests/nextcloud.yaml) | В ConfigMap перенесли адрес БД, доверенные домены, имя администратора, `NEXTCLOUD_UPDATE` и `ALLOW_EMPTY_PASSWORD`. Для приложения создали Service типа NodePort. |
+| [PostgreSQL 14.25](../lab3/manifests/postgres.yaml) | В ConfigMap оставил `POSTGRES_DB`. База доступна внутри кластера через Service `postgres-service:5432` типа ClusterIP. |
+| [Nextcloud](../lab3/manifests/nextcloud.yaml) | В ConfigMap перенесл адрес БД, доверенные домены, имя администратора, `NEXTCLOUD_UPDATE` и `ALLOW_EMPTY_PASSWORD`. Для приложения создал Service типа NodePort. |
 | [Два Secret](../lab3/secrets.yaml.in) | Оба Deployment получают `POSTGRES_USER` и `POSTGRES_PASSWORD` из `postgres-secret`. Пароль администратора из `nextcloud-secret` получает только Nextcloud. |
 
 [Скрипт инициализации](../lab3/init-secrets.py) генерирует учётные данные и передаёт заполненный шаблон в kubectl без записи паролей в репозиторий. При повторном запуске скрипт сохраняет существующую пару Secret. Контейнеры получают переменные через `envFrom`.
@@ -69,13 +69,13 @@ kubectl port-forward service/nextcloud 18083:80
 
 Да, для запуска контейнеров. Kubernetes примет Deployment даже без ConfigMap и Secret, но kubelet не запустит контейнер, пока не найдёт обязательные ресурсы из `envFrom`. В это время возможен статус `CreateContainerConfigError`.
 
-Service можно создать заранее. Он начнёт направлять трафик, когда появятся готовые Pod с подходящими метками. При первой установке Nextcloud подключается к PostgreSQL, поэтому после `kubectl apply` дожидаемся готовности БД через `kubectl rollout status`.
+Service можно создать заранее. Он начнёт направлять трафик, когда появятся готовые Pod с подходящими метками. При первой установке Nextcloud подключается к PostgreSQL, поэтому после `kubectl apply` дожидаюсь готовности БД через `kubectl rollout status`.
 
 ### Что произойдёт при масштабировании PostgreSQL с 1 до 0 и обратно?
 
 **После возврата к одной реплике вход в Nextcloud по-прежнему завершался ошибкой HTTP 500.** В учебной конфигурации у PostgreSQL нет постоянного тома. Вместе с Pod `10.244.0.3` исчезли данные. Новый Pod `10.244.0.5` запустил пустую БД с теми же учётными данными из Secret.
 
-Перед экспериментом сохранили дамп через `pg_dump` и проверили архив. Затем командой `kubectl scale deployment/postgres` последовательно задали `--replicas=0` и `--replicas=1`. На каждом этапе проверяли готовность Pod, число таблиц и ответ страницы входа.
+Перед экспериментом сохранил дамп через `pg_dump` и проверил архив. Затем командой `kubectl scale deployment/postgres` последовательно задал `--replicas=0` и `--replicas=1`. На каждом этапе проверял готовность Pod, число таблиц и ответ страницы входа.
 
 | Замер и вывод команд | PostgreSQL Ready | Таблиц в public | Nextcloud Ready | GET /login |
 | --- | --- | ---: | --- | --- |
@@ -90,11 +90,11 @@ Pod Nextcloud сохранил IP `10.244.0.4` и ни разу не перез�
 
 ![Ошибка при открытии страницы входа после возврата одной реплики](../lab3/screenshots/empty.png)
 
-### Как восстановили доступ
+### Как я восстановил доступ
 
 Первая попытка `pg_restore` завершилась откатом транзакции. В новой БД отсутствовала роль владельца таблиц, которую Nextcloud создал при установке. Дамп одной базы не содержит ролей кластера PostgreSQL.
 
-[Воссоздали роль](../lab3/restore-role.php) по параметрам подключения из сохранившегося Pod Nextcloud и восстановили из дампа все 139 таблиц. Оба Pod снова стали готовы. Запрос к `status.php` через Service вернул HTTP 200 и `installed=true`. В новой сессии браузера проверили повторный вход и открыли список файлов.
+[Воссоздал роль](../lab3/restore-role.php) по параметрам подключения из сохранившегося Pod Nextcloud и восстановил из дампа все 139 таблиц. Оба Pod снова стали готовы. Запрос к `status.php` через Service вернул HTTP 200 и `installed=true`. В новой сессии браузера проверил повторный вход и открыл список файлов.
 
 ![Файлы Nextcloud после восстановления PostgreSQL](../lab3/screenshots/restored.png)
 

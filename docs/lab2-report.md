@@ -2,7 +2,7 @@
 
 ## Сборка и запуск
 
-Команды выполняются из корня репозитория.
+Команды я выполнял из корня репозитория.
 
 ```sh
 docker compose up -d --build
@@ -13,17 +13,17 @@ docker compose ps -a
 
 ## Сервисы и зависимости
 
-В [docker-compose.yml](../docker-compose.yml) для каждого сервиса задаём контекст сборки (`build`), имя и тег образа (`image`) и имя контейнера (`container_name`). Порядок запуска задаём через `depends_on`.
+В [docker-compose.yml](../docker-compose.yml) для каждого сервиса задал контекст сборки (`build`), имя и тег образа (`image`) и имя контейнера (`container_name`). Порядок запуска задал через `depends_on`.
 
 | Сервис и контейнер | Образ | Запуск |
 |---|---|---|
-| `init` · `sales-init` | [sales-dbt:1.0](../Dockerfile.good) | Через `command` запускаем `dbt build`. dbt создаёт базу DuckDB в томе `sales-data` и выполняет тесты. |
-| `api` · `sales-api` | [sales-api:1.0](../api/Dockerfile) | Ждём успешного завершения `init` (`service_completed_successfully`). Подключаем тот же том в режиме чтения (`sales-data:/data:ro`). |
-| `dashboard` · `sales-dashboard` | [sales-dashboard:1.0](../dashboard/Dockerfile) | Ждём готовности API (`service_healthy`). Публикуем порт `8501:8501` для доступа из браузера. |
+| `init` · `sales-init` | [sales-dbt:1.0](../Dockerfile.good) | Через `command` запускаю `dbt build`. dbt создаёт базу DuckDB в томе `sales-data` и выполняет тесты. |
+| `api` · `sales-api` | [sales-api:1.0](../api/Dockerfile) | Дожидаюсь успешного завершения `init` (`service_completed_successfully`). Подключаю тот же том в режиме чтения (`sales-data:/data:ro`). |
+| `dashboard` · `sales-dashboard` | [sales-dashboard:1.0](../dashboard/Dockerfile) | Дожидаюсь готовности API (`service_healthy`). Публикую порт `8501:8501` для доступа из браузера. |
 
 В контейнере `api` проверка `healthcheck` каждые 5 секунд запрашивает `http://localhost:8000/health`. API возвращает код 200, если может прочитать строку из витрины DuckDB.
 
-Все три сервиса подключены к сети `analytics`. Через `env_file` передаём приложениям настройки из [.env](../.env). API читает базу по пути `DB_PATH=/data/sales.duckdb`. Дашборд обращается к API по имени сервиса (`API_URL=http://api:8000`), поэтому ему не нужен доступ к тому.
+Все три сервиса я подключил к сети `analytics`. Через `env_file` передаю приложениям настройки из [.env](../.env). API читает базу по пути `DB_PATH=/data/sales.duckdb`. Дашборд обращается к API по имени сервиса (`API_URL=http://api:8000`), поэтому ему не нужен доступ к тому.
 
 ## Как ограничить ресурсы сервиса
 
