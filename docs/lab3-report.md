@@ -13,14 +13,37 @@ Nextcloud обращается к PostgreSQL по адресу `postgres-service
 
 `envFrom` передаёт ключи ConfigMap и Secret контейнерам как переменные окружения. Имя БД берётся из одной ConfigMap в обоих Deployment. Шаблон с подстановками нельзя применять напрямую. Кодирование Secret в Base64 не защищает от чтения пользователем с доступом к Secret.
 
-## Запуск с нуля на macOS
+## Запуск на macOS и Linux
 
-Команды выполняются из корня репозитория. Нужны Colima, Docker CLI, Python 3, minikube и kubectl. Для ЛР3 выделена отдельная виртуальная машина. Параметр `--activate=false` сохраняет основной Docker-контекст.
+Выполняйте команды из корня репозитория. Выберите вариант для своей ОС, затем переходите к общему шагу 2. Полный эксперимент выполнен на macOS.
+
+### 1а. macOS с Colima
+
+Нужны Colima, Docker CLI, Python 3 и Homebrew. Для ЛР3 выделена отдельная виртуальная машина. Параметр `--activate=false` сохраняет основной Docker-контекст.
 
 ```bash
 brew install kubectl minikube
 colima start lab3 --cpu 2 --memory 4 --disk 24 --activate=false
 DOCKER_HOST="unix://$HOME/.colima/lab3/docker.sock" minikube start -p lab3 --driver=docker --cpus=2 --memory=3072mb
+```
+
+### 1б. Linux с Docker Engine
+
+Установите [Docker Engine](https://docs.docker.com/engine/install/), [kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/), [minikube](https://minikube.sigs.k8s.io/docs/start/) и Python 3. Запустите Docker и убедитесь, что текущий пользователь может выполнить `docker info` без `sudo`. Для этого варианта Colima не нужна.
+
+```bash
+docker info >/dev/null
+python3 --version
+kubectl version --client
+minikube version
+minikube start -p lab3 --driver=docker --cpus=2 --memory=3072mb
+```
+
+### 2. Проверка кластера и развёртывание на обеих ОС
+
+Имя профиля `lab3` используется в скрипте создания Secret. Следующие команды переключат текущий контекст kubectl на учебный кластер.
+
+```bash
 kubectl config use-context lab3
 kubectl config set-context --current --namespace=default
 kubectl wait --for=condition=Ready node/lab3 --timeout=180s
@@ -41,12 +64,32 @@ kubectl describe service nextcloud
 kubectl port-forward service/nextcloud 18083:80
 ```
 
-Оставьте последнюю команду запущенной. Откройте [Nextcloud](http://127.0.0.1:18083/login) под именем `labadmin`. Во втором терминале на macOS скопируйте пароль в буфер обмена, после входа очистите буфер.
+### 3. Вход в Nextcloud
+
+Оставьте `port-forward` запущенным. Откройте [Nextcloud](http://127.0.0.1:18083/login) под именем `labadmin`. Во втором терминале скопируйте пароль в буфер обмена командой для своей системы. После входа очистите буфер.
+
+**macOS**
 
 ```bash
-kubectl --context lab3 get secret nextcloud-secret -o jsonpath='{.data.NEXTCLOUD_ADMIN_PASSWORD}' | base64 -D | pbcopy
+kubectl --context lab3 -n default get secret nextcloud-secret -o jsonpath='{.data.NEXTCLOUD_ADMIN_PASSWORD}' | base64 -D | pbcopy
 # После входа
 pbcopy < /dev/null
+```
+
+**Linux с Wayland** (пакет `wl-clipboard`)
+
+```bash
+kubectl --context lab3 -n default get secret nextcloud-secret -o jsonpath='{.data.NEXTCLOUD_ADMIN_PASSWORD}' | base64 --decode | wl-copy
+# После входа
+wl-copy --clear
+```
+
+**Linux с X11** (пакет `xclip`)
+
+```bash
+kubectl --context lab3 -n default get secret nextcloud-secret -o jsonpath='{.data.NEXTCLOUD_ADMIN_PASSWORD}' | base64 --decode | xclip -selection clipboard
+# После входа
+xclip -selection clipboard < /dev/null
 ```
 
 ## Важен ли порядок применения манифестов?
