@@ -6,10 +6,10 @@ Nextcloud обращается к PostgreSQL по адресу `postgres-service
 
 | Файл | Назначение |
 | --- | --- |
-| [postgres.yaml](manifests/postgres.yaml) | ConfigMap с именем БД, Service и Deployment PostgreSQL 14 |
-| [nextcloud.yaml](manifests/nextcloud.yaml) | ConfigMap с настройками Nextcloud, Service и Deployment |
-| [secrets.yaml.in](secrets.yaml.in) | Шаблон двух Secret. Логин и пароль БД общие для обоих приложений. Пароль администратора получает только Nextcloud |
-| [init-secrets.py](init-secrets.py) | Генерирует случайные значения и передаёт манифесты в kubectl через stdin. При повторном запуске сохраняет существующую пару Secret |
+| [postgres.yaml](../lab3/manifests/postgres.yaml) | ConfigMap с именем БД, Service и Deployment PostgreSQL 14 |
+| [nextcloud.yaml](../lab3/manifests/nextcloud.yaml) | ConfigMap с настройками Nextcloud, Service и Deployment |
+| [secrets.yaml.in](../lab3/secrets.yaml.in) | Шаблон двух Secret. Логин и пароль БД общие для обоих приложений. Пароль администратора получает только Nextcloud |
+| [init-secrets.py](../lab3/init-secrets.py) | Генерирует случайные значения и передаёт манифесты в kubectl через stdin. При повторном запуске сохраняет существующую пару Secret |
 
 `envFrom` передаёт ключи ConfigMap и Secret контейнерам как переменные окружения. Имя БД берётся из одной ConfigMap в обоих Deployment. Шаблон с подстановками нельзя применять напрямую. Кодирование Secret в Base64 не защищает от чтения пользователем с доступом к Secret.
 
@@ -65,7 +65,7 @@ API принимает Deployment до появления Secret или ConfigMa
 
 | Вход | После авторизации |
 | --- | --- |
-| ![Форма входа](screenshots/login.png) | ![Первый вход в Nextcloud](screenshots/before.png) |
+| ![Форма входа](../lab3/screenshots/login.png) | ![Первый вход в Nextcloud](../lab3/screenshots/before.png) |
 
 ## Что произойдёт при масштабировании PostgreSQL с 1 до 0 и обратно?
 
@@ -73,14 +73,14 @@ API принимает Deployment до появления Secret или ConfigMa
 
 | Замер и вывод команд | PostgreSQL Ready | Таблиц в public | Nextcloud Ready | GET /login |
 | --- | --- | ---: | --- | --- |
-| [До эксперимента](before.txt) | 1/1 | 139 | 1/1 | 200 |
-| [После scale до 0](zero.txt) | Pod удалён | — | 0/1 | 500 через 33,76 с |
-| [После scale до 1](empty.txt) | 1/1 | 0 | 0/1 | 500 |
-| [После восстановления](restored.txt) | 1/1 | 139 | 1/1 | 200 |
+| [До эксперимента](../lab3/before.txt) | 1/1 | 139 | 1/1 | 200 |
+| [После scale до 0](../lab3/zero.txt) | Pod удалён | — | 0/1 | 500 через 33,76 с |
+| [После scale до 1](../lab3/empty.txt) | 1/1 | 0 | 0/1 | 500 |
+| [После восстановления](../lab3/restored.txt) | 1/1 | 139 | 1/1 | 200 |
 
 Во всех четырёх замерах Pod Nextcloud имел IP `10.244.0.4` и 0 перезапусков. Apache продолжал слушать порт, поэтому liveness проходила. Readiness исключила Pod из доступных адресов Service. Ранее открытый `kubectl port-forward` соединялся с выбранным Pod напрямую, поэтому через него удалось увидеть ошибку приложения даже при `ready=false`. В первом запросе с лимитом 12 секунд curl показал 000 из-за тайм-аута. Повторный запрос с лимитом 50 секунд получил HTTP 500.
 
-![Ошибка при открытии страницы входа после возврата одной реплики](screenshots/empty.png)
+![Ошибка при открытии страницы входа после возврата одной реплики](../lab3/screenshots/empty.png)
 
 ### Воспроизведение и восстановление
 
@@ -111,7 +111,7 @@ kubectl exec deploy/postgres -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB
 curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:18083/login
 ```
 
-При первом восстановлении PostgreSQL сообщил об отсутствии роли владельца таблиц. Установщик Nextcloud создаёт отдельную роль, а `pg_dump` одной базы не сохраняет роли кластера. Транзакция откатилась. Для пустой БД [скрипт восстановления роли](restore-role.php) использует параметры подключения внутри исходного Pod Nextcloud. Затем можно вернуть таблицы из архива.
+При первом восстановлении PostgreSQL сообщил об отсутствии роли владельца таблиц. Установщик Nextcloud создаёт отдельную роль, а `pg_dump` одной базы не сохраняет роли кластера. Транзакция откатилась. Для пустой БД [скрипт восстановления роли](../lab3/restore-role.php) использует параметры подключения внутри исходного Pod Nextcloud. Затем можно вернуть таблицы из архива.
 
 ```bash
 kubectl exec -i deploy/nextcloud -- php < lab3/restore-role.php
@@ -123,6 +123,6 @@ kubectl exec deploy/nextcloud -- curl -fsS -H 'Host: 127.0.0.1:18083' http://nex
 
 Запрос через Service с доверенным заголовком Host вернул HTTP 200 и `installed=true`. В новой браузерной сессии удалось войти прежним паролем и открыть список файлов.
 
-![Файлы Nextcloud после восстановления PostgreSQL](screenshots/restored.png)
+![Файлы Nextcloud после восстановления PostgreSQL](../lab3/screenshots/restored.png)
 
 Для сохранения данных между пересозданиями Pod нужны постоянные тома с PVC для PostgreSQL и Nextcloud, а также резервные копии данных, конфигурации и ролей БД.
